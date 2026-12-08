@@ -40,6 +40,10 @@ import {
   ensureUniqueAutoCellName,
 } from '../../../utils/dynamic-column-row-names'
 import FormElementsEdit from '../ElementEditor/FormElementsEdit'
+import {
+  buildSwitchedTextElement,
+  isTextElementTypeSwap,
+} from '../ElementEditor/utils/switchTextElementType'
 import SortableFormElements from './SortableFormElements'
 
 const defaultGetDataSource = (data) => {
@@ -790,9 +794,28 @@ const Preview = (props) => {
         const isChoiceTypeSwap =
           (changedElement.element === 'Checkboxes' || changedElement.element === 'RadioButtons') &&
           (itemData?.element === 'Checkboxes' || itemData?.element === 'RadioButtons')
-        if (!itemData || (itemData.element !== changedElement.element && !isChoiceTypeSwap)) return
+        const isTextTypeSwap = isTextElementTypeSwap(
+          itemData?.element,
+          changedElement.element
+        )
+        if (
+          !itemData ||
+          (itemData.element !== changedElement.element &&
+            !isChoiceTypeSwap &&
+            !isTextTypeSwap)
+        ) {
+          return
+        }
 
-        const updatedItem = { ...itemData }
+        const updatedItem = isTextTypeSwap
+          ? buildSwitchedTextElement(
+              itemData,
+              itemData,
+              changedElement.element,
+              props.toolbarItems
+            )
+          : { ...itemData }
+        if (!updatedItem) return
         let changed = false
 
         if (isChoiceTypeSwap && itemData.element !== changedElement.element) {
@@ -806,6 +829,9 @@ const Preview = (props) => {
           } else if (!changedElement.formularKey && updatedItem.formularKey === '') {
             delete updatedItem.formularKey
           }
+          changed = true
+        }
+        if (isTextTypeSwap) {
           changed = true
         }
 
@@ -1001,7 +1027,7 @@ const Preview = (props) => {
         }
       })
     },
-    [getDataById, updateElement]
+    [getDataById, props.toolbarItems, updateElement]
   )
 
   const getElement = (item, index) => {
@@ -1077,6 +1103,7 @@ const Preview = (props) => {
       getFormSource: props.getFormSource,
       getFormContent: props.getFormContent,
       onImageUpload: props.onImageUpload,
+      t: props.t,
     }
     return props.renderEditForm(formElementEditProps)
   }

@@ -153,6 +153,7 @@ const ReactFormBuilder = (incomingProps: ReactFormBuilderProps) => {
               onUploadImage={props.onUploadImage}
               onDownloadFile={props.onDownloadFile}
               onViewFile={props.onViewFile}
+              t={props.t}
             />
           </div>
           <div

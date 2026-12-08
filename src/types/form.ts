@@ -71,6 +71,11 @@ export type ReactFormBuilderProps = {
   onUploadImage?: (...args: unknown[]) => unknown
   onDownloadFile?: (...args: unknown[]) => unknown
   onViewFile?: (...args: unknown[]) => unknown
+  /**
+   * Optional translator, matching i18next `t(key, defaultValue, options)`.
+   * Used for editor actions such as "Change to {{type}}".
+   */
+  t?: (key: string, ...args: any[]) => any
 }
 
 export type ReactFormGeneratorProps = {

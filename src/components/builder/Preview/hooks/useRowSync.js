@@ -7,6 +7,11 @@
  */
 import { useCallback } from 'react'
 
+import {
+  buildSwitchedTextElement,
+  isTextElementTypeSwap,
+} from '../../ElementEditor/utils/switchTextElementType'
+
 export const useRowSync = (getDataById, updateElement) => {
   // Function to synchronize changes across all elements in a column
   const syncRowChanges = useCallback(
@@ -75,10 +80,22 @@ export const useRowSync = (getDataById, updateElement) => {
         if (!itemId) return
 
         const itemData = getDataById(itemId)
-        if (!itemData || itemData.element !== changedElement.element) return
+        const isTextTypeSwap = isTextElementTypeSwap(
+          itemData?.element,
+          changedElement.element
+        )
+        if (
+          !itemData ||
+          (itemData.element !== changedElement.element && !isTextTypeSwap)
+        ) {
+          return
+        }
 
-        const updatedItem = { ...itemData }
-        let changed = false
+        const updatedItem = isTextTypeSwap
+          ? buildSwitchedTextElement(itemData, itemData, changedElement.element)
+          : { ...itemData }
+        if (!updatedItem) return
+        let changed = isTextTypeSwap
 
         const commonProps = [
           'label',

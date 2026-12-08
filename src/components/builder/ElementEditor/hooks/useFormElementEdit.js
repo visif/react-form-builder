@@ -11,6 +11,12 @@ import {
   buildSwitchedChoiceElement,
   isSwitchableChoiceElement,
 } from '../utils/switchChoiceElementType'
+import {
+  applySwitchedTextElement,
+  buildSwitchedTextElement,
+  isSwitchableTextElement,
+  syncExclusiveTextKeys,
+} from '../utils/switchTextElementType'
 
 /**
  * Custom hook for managing form element editing state and operations
@@ -117,6 +123,9 @@ export const useFormElementEdit = (props) => {
       } else {
         delete next.formularKey
       }
+      if (!sameType) {
+        syncExclusiveTextKeys(next, live)
+      }
       elementRef.current = next
       if (props.element && props.element !== live) {
         props.element.element = live.element
@@ -125,6 +134,9 @@ export const useFormElementEdit = (props) => {
           props.element.formularKey = live.formularKey
         } else {
           delete props.element.formularKey
+        }
+        if (!sameType) {
+          syncExclusiveTextKeys(props.element, live)
         }
         props.element.row = live.row
         props.element.col = live.col
@@ -509,6 +521,34 @@ export const useFormElementEdit = (props) => {
     props.updateElement.call(props.preview, switched)
   }, [props])
 
+  const switchTextType = useCallback((targetType) => {
+    const current = elementRef.current
+    if (!current || !isSwitchableTextElement(current.element)) {
+      return
+    }
+    if (!isSwitchableTextElement(targetType) || targetType === current.element) {
+      return
+    }
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    const live =
+      (typeof props.preview?.getDataById === 'function' &&
+        props.preview.getDataById(current.id)) ||
+      props.element
+    const switched = buildSwitchedTextElement(current, live, targetType, props.toolbarItems)
+    if (!switched) {
+      return
+    }
+    applySwitchedTextElement(props.element, switched)
+    dirtyRef.current = false
+    elementRef.current = switched
+    setDirty(false)
+    setElement(switched)
+    props.updateElement.call(props.preview, switched)
+  }, [props])
+
   // Synchronize dirty flag to props.element
   if (dirty) {
     props.element.dirty = true
@@ -531,6 +571,7 @@ export const useFormElementEdit = (props) => {
     onSubFormNameChange,
     onSubFormNameBlur,
     switchChoiceType,
+    switchTextType,
     updateElement,
     setElement,
     setDirty,

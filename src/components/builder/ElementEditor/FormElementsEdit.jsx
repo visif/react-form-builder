@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from 'react'
 
-import { SwapOutlined } from '@ant-design/icons'
-import { Button } from 'antd'
+import { DownOutlined, SwapOutlined } from '@ant-design/icons'
+import { Button, Dropdown } from 'antd'
 
 import '../../../styles/draft-align.css'
 import { useFormElementEdit } from './hooks/useFormElementEdit'
@@ -11,6 +11,11 @@ import {
   isSwitchableChoiceElement,
   resolveChoiceElementTitle,
 } from './utils/switchChoiceElementType'
+import {
+  getTextSwitchTargets,
+  isSwitchableTextElement,
+  resolveTextElementTitle,
+} from './utils/switchTextElementType'
 import { buildFieldConfigs } from './configs/fieldConfigs'
 
 /**
@@ -45,6 +50,7 @@ const FormElementsEdit = (props) => {
     onSubFormNameChange,
     onSubFormNameBlur,
     switchChoiceType,
+    switchTextType,
     formDesignData,
     updateElement,
     setElement,
@@ -113,11 +119,24 @@ const FormElementsEdit = (props) => {
   const oppositeChoiceTitle = oppositeChoiceType
     ? resolveChoiceElementTitle(oppositeChoiceType, props.toolbarItems)
     : ''
+  const changeToLabel = (typeName) => {
+    if (typeof props.t === 'function') {
+      return props.t('changeTo', `Change to ${typeName}`, { type: typeName })
+    }
+    return `Change to ${typeName}`
+  }
+  const changeToMenuLabel =
+    typeof props.t === 'function' ? props.t('changeToMenu', 'Change to') : 'Change to'
+  const canSwitchTextType = isSwitchableTextElement(element?.element)
+  const textSwitchMenuItems = getTextSwitchTargets(element?.element).map((targetType) => ({
+    key: targetType,
+    label: changeToLabel(resolveTextElementTitle(targetType, props.toolbarItems)),
+  }))
 
   // Render the editor UI
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Header with element name, Checkboxes <-> Multiple Choice toggle, and close button */}
+      {/* Header with element name, type switches, and close button */}
       <div
         style={{
           display: 'flex',
@@ -142,8 +161,26 @@ const FormElementsEdit = (props) => {
               onClick={switchChoiceType}
               data-testid="switch-choice-element-type"
             >
-              {`Change to ${oppositeChoiceTitle}`}
+              {changeToLabel(oppositeChoiceTitle)}
             </Button>
+          )}
+          {canSwitchTextType && (
+            <Dropdown
+              menu={{
+                items: textSwitchMenuItems,
+                onClick: ({ key }) => switchTextType(key),
+              }}
+              trigger={['click']}
+            >
+              <Button
+                size="small"
+                icon={<SwapOutlined />}
+                data-testid="switch-text-element-type"
+              >
+                {changeToMenuLabel}
+                <DownOutlined />
+              </Button>
+            </Dropdown>
           )}
         </div>
         <button

@@ -132,6 +132,106 @@ describe('useFormElementEdit updateElement', () => {
     expect(updateElement.mock.calls[1][0].element).toBe('Checkboxes')
   })
 
+  it('switches a Text Input to Data Source, Signature, or Date and back', () => {
+    const element = {
+      id: 'text-1',
+      element: 'TextInput',
+      text: 'Text Input',
+      field_name: 'text_input_abc',
+      label: '<p>Patient name</p>',
+      required: true,
+      formularKey: 'patient_name',
+      canHaveAnswer: true,
+    }
+    const toolbarItems = [
+      { key: 'TextInput', name: 'Text Input', formularKey: '', canHaveAnswer: true },
+      {
+        key: 'DataSource',
+        name: 'Data Source',
+        sourceType: 'name',
+        formSource: '',
+        canHaveAnswer: true,
+      },
+      { key: 'Signature2', name: 'Signature', position: 'Approver' },
+      {
+        key: 'DatePicker',
+        name: 'Date',
+        dateFormat: 'dd MMM yyyy',
+        timeFormat: 'hh:mm aa',
+        showTimeSelect: false,
+        showTimeSelectOnly: false,
+      },
+    ]
+    let liveData = [element]
+    const updateElement = vi.fn((updated) => {
+      liveData = [updated]
+    })
+    const preview = {
+      getDataById: (id) => liveData.find((item) => item.id === id),
+      state: { data: liveData },
+      updateElement,
+    }
+
+    render(
+      <FormElementsEdit
+        element={element}
+        preview={preview}
+        updateElement={updateElement}
+        manualEditModeOff={vi.fn()}
+        toolbarItems={toolbarItems}
+      />
+    )
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Text Input')
+    expect(screen.getByText('Formula Key')).toBeTruthy()
+    expect(screen.queryByTestId('switch-choice-element-type')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('switch-text-element-type'))
+    fireEvent.click(screen.getByText('Change to Data Source'))
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Data Source')
+    expect(screen.getByText('Source Type')).toBeTruthy()
+    expect(screen.queryByText('Formula Key')).toBeNull()
+    expect(updateElement).toHaveBeenCalledTimes(1)
+    expect(updateElement.mock.calls[0][0].element).toBe('DataSource')
+    expect(updateElement.mock.calls[0][0].sourceType).toBe('name')
+    expect(updateElement.mock.calls[0][0].label).toContain('Patient')
+    expect(updateElement.mock.calls[0][0].field_name).toBe('text_input_abc')
+    expect('formularKey' in updateElement.mock.calls[0][0]).toBe(false)
+    expect(element.element).toBe('DataSource')
+    expect('formularKey' in element).toBe(false)
+
+    fireEvent.click(screen.getByTestId('switch-text-element-type'))
+    fireEvent.click(screen.getByText('Change to Signature'))
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Signature')
+    expect(screen.getByText('Role / Position')).toBeTruthy()
+    expect(screen.queryByText('Source Type')).toBeNull()
+    expect(updateElement.mock.calls[1][0].element).toBe('Signature2')
+    expect(updateElement.mock.calls[1][0].position).toBe('Approver')
+    expect(updateElement.mock.calls[1][0].specificRole).toBe('specific')
+    expect('sourceType' in element).toBe(false)
+
+    fireEvent.click(screen.getByTestId('switch-text-element-type'))
+    fireEvent.click(screen.getByText('Change to Date'))
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Date')
+    expect(screen.getByText('Show Time Select?')).toBeTruthy()
+    expect(updateElement.mock.calls[2][0].element).toBe('DatePicker')
+    expect(updateElement.mock.calls[2][0].dateFormat).toBe('dd MMM yyyy')
+    expect('position' in element).toBe(false)
+
+    fireEvent.click(screen.getByTestId('switch-text-element-type'))
+    fireEvent.click(screen.getByText('Change to Text Input'))
+
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Text Input')
+    expect(screen.getByText('Formula Key')).toBeTruthy()
+    expect(updateElement.mock.calls[3][0].element).toBe('TextInput')
+    expect(updateElement.mock.calls[3][0].formularKey).toBe('')
+    expect(updateElement.mock.calls[3][0].label).toContain('Patient')
+    expect('dateFormat' in element).toBe(false)
+  })
+
   it('hides the choice-switch button for non-choice elements like Dropdown or TextInput', () => {
     const dropdown = {
       id: 'dd-1',
@@ -150,6 +250,37 @@ describe('useFormElementEdit updateElement', () => {
       />
     )
     expect(screen.queryByTestId('switch-choice-element-type')).toBeNull()
+    expect(screen.queryByTestId('switch-text-element-type')).toBeNull()
+  })
+
+  it('translates the change-to switch when a translator is provided', () => {
+    const element = {
+      id: 'text-th',
+      element: 'TextInput',
+      text: 'กรอกบรรทัดเดียว',
+      field_name: 'text_input_th',
+      label: 'Name',
+    }
+    const t = (key, fallback, options) => {
+      if (key === 'changeToMenu') return 'เปลี่ยนเป็น'
+      if (key === 'changeTo') return `เปลี่ยนเป็น ${options.type}`
+      return fallback
+    }
+
+    render(
+      <FormElementsEdit
+        element={element}
+        preview={{ state: { data: [element] } }}
+        updateElement={vi.fn()}
+        manualEditModeOff={vi.fn()}
+        toolbarItems={[{ key: 'TextArea', name: 'กรอกหลายบรรทัด' }]}
+        t={t}
+      />
+    )
+
+    expect(screen.getByTestId('switch-text-element-type').textContent).toContain('เปลี่ยนเป็น')
+    fireEvent.click(screen.getByTestId('switch-text-element-type'))
+    expect(screen.getByText('เปลี่ยนเป็น กรอกหลายบรรทัด')).toBeTruthy()
   })
 
   it('renders Dataset Source and Select Dataset Keys in DataSourceEditor when sourceType is dataset', () => {
