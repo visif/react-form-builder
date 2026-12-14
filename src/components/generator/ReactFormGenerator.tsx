@@ -78,6 +78,12 @@ import { sameFormItemId } from '../../utils/signatureCollect'
 import LocalBuildBanner from '../shared/LocalBuildBanner'
 import FormValidator from './FormValidator'
 import {
+  clearValidationCover,
+  highlightValidationCover,
+  type ValidationCoverTone,
+} from './highlightValidationCover'
+import './validation-cover.css'
+import {
   clearDraftData,
   hasDraft,
   mergeAnswerData,
@@ -95,7 +101,7 @@ import { convertAnswerData, getVariableValueHelper } from './utils/formHelpers'
 const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
   const props = withGeneratorLegacyKeys(incomingProps)
   // Refs
-  const formRef = useRef(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
   // Get form context
   const formContext = useFormContext()
@@ -434,8 +440,71 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
   )
 
   const { validateForm } = useFormValidation(props, collectFormItems)
+  const validationCoverKey = Array.isArray(props.data)
+    ? props.data.map((item) => `${item?.id ?? ''}:${item?.readOnly ? 1 : 0}`).join('|')
+    : ''
+  const [validationCover, setValidationCover] = useState<{
+    sectionIds: string[]
+    tone: ValidationCoverTone
+  } | null>(null)
 
   useFormulaVariables(props, setAnswerData)
+
+  useEffect(() => {
+    if (props.skip_validations) {
+      setValidationCover(null)
+      return
+    }
+    if (!Array.isArray(props.data) || props.data.length === 0) {
+      return
+    }
+    const { sectionIds } = validateForm()
+    setValidationCover((current) => {
+      const tone: ValidationCoverTone =
+        current?.tone === 'error' && formContext.validationErrors.length > 0
+          ? 'error'
+          : 'preview'
+      const sameIds =
+        current != null &&
+        current.tone === tone &&
+        current.sectionIds.join('\u0000') === sectionIds.join('\u0000')
+      if (sameIds) {
+        return current
+      }
+      return { sectionIds, tone }
+    })
+  }, [
+    answerSyncKey,
+    dataFieldKey,
+    validationCoverKey,
+    props.skip_validations,
+    props.validateFilledSectionOnly,
+    validateForm,
+    formContext.validationErrors,
+  ])
+
+  useEffect(() => {
+    const form = formRef.current
+    if (!form) {
+      return
+    }
+    if (!validationCover) {
+      clearValidationCover(form)
+      return
+    }
+    highlightValidationCover(form, validationCover.sectionIds, {
+      tone: validationCover.tone,
+      scroll: validationCover.tone === 'error',
+    })
+  }, [validationCover])
+
+  useEffect(() => {
+    if (formContext.validationErrors.length === 0 && validationCover?.tone === 'error') {
+      setValidationCover((current) =>
+        current ? { ...current, tone: 'preview' } : current
+      )
+    }
+  }, [formContext.validationErrors, validationCover])
 
   // Form submission handler
   const handleSubmit = useCallback(
@@ -453,15 +522,18 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
         ;(active as HTMLElement).blur()
       }
 
-      let errors = []
       if (!props.skip_validations) {
-        errors = validateForm()
-        formContext.setErrors(errors)
+        const result = validateForm()
+        formContext.setErrors(result.errors)
+        if (result.errors.length > 0) {
+          setValidationCover({ sectionIds: result.sectionIds, tone: 'error' })
+          return
+        }
       }
 
-      if (errors.length > 0) {
-        return
-      }
+      setValidationCover((current) =>
+        props.skip_validations || !current ? null : { ...current, tone: 'preview' }
+      )
 
       const submitted = collectFormDataWithEdits(props.data)
       clearDraft()

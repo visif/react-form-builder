@@ -3,7 +3,11 @@ import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { FormProvider } from '../../../contexts/FormContext'
-import { resolveActiveCollectedItems, useFormValidation } from './useFormValidation'
+import {
+  resolveActiveCollectedItems,
+  resolveValidationCoverage,
+  useFormValidation,
+} from './useFormValidation'
 
 const createWrapper = (initialValues = {}) => {
   const Wrapper = ({ children }) => (
@@ -187,6 +191,59 @@ describe('resolveActiveCollectedItems', () => {
       originalValues: { qa_note: 'already' },
     })
     expect(active).toEqual([])
+  })
+
+  it('names the section that validation covers', () => {
+    const coverage = resolveValidationCoverage(items, dataById)
+    expect(coverage.sectionIds).toEqual(['s2'])
+    expect(coverage.items.map((item) => item.id)).toEqual(['manager'])
+  })
+
+  it('does not outline every section for a saved image the user did not change', () => {
+    const saved = {
+      filePath: 'file_7908',
+      fileName: 'file_7908',
+      blobUrl: '',
+      width: null,
+      height: null,
+    }
+    const rewritten = { ...saved, width: 420, height: 80 }
+    const sections = [
+      { id: 's1', element: 'Section' },
+      { id: 'img1', element: 'ImageUpload', value: rewritten },
+      { id: 's2', element: 'Section' },
+      { id: 'img2', element: 'ImageUpload', value: rewritten },
+      { id: 's3', element: 'Section' },
+      { id: 'note', element: 'TextInput', value: 'added now' },
+    ]
+    const dataById = new Map([
+      ['img1', { id: 'img1', field_name: 'img1', element: 'ImageUpload' }],
+      ['img2', { id: 'img2', field_name: 'img2', element: 'ImageUpload' }],
+      ['note', { id: 'note', field_name: 'note', required: true }],
+    ])
+    const coverage = resolveValidationCoverage(sections, dataById, {
+      filledSectionOnly: true,
+      originalValues: { img1: saved, img2: saved, note: '' },
+    })
+    expect(coverage.sectionIds).toEqual(['s3'])
+  })
+
+  it('names every section the user changed when the description matches none', () => {
+    const changed = [
+      { id: 's1', element: 'Section' },
+      { id: 'qa', element: 'TextInput', value: 'checked' },
+      { id: 's2', element: 'Section' },
+      { id: 'md', element: 'TextInput', value: '' },
+    ]
+    const changedData = new Map([
+      ['qa', { id: 'qa', field_name: 'qa_note' }],
+      ['md', { id: 'md', field_name: 'md_decision', required: true }],
+    ])
+    const coverage = resolveValidationCoverage(changed, changedData, {
+      filledSectionOnly: true,
+      originalValues: { qa_note: '', md_decision: '' },
+    })
+    expect(coverage.sectionIds).toEqual(['s1'])
   })
 
   it('ignores a filled previous section when those fields are read-only', () => {

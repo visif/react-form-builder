@@ -1,0 +1,64 @@
+.react-form-builder-form .rfb-validation-cover-start {
+  border-top-style: solid;
+  border-top-width: 2px;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  margin-top: 12px;
+  padding-top: 8px;
+}
+
+.react-form-builder-form .rfb-validation-cover-start::before {
+  content: "Complete the required fields in this area";
+  display: block;
+  width: fit-content;
+  margin: 0 0 8px 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.react-form-builder-form .rfb-validation-cover-end {
+  border-bottom-style: solid;
+  border-bottom-width: 2px;
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+}
+
+.react-form-builder-form .rfb-validation-cover--preview {
+  background: rgba(22, 119, 255, 0.08);
+  box-shadow: inset 3px 0 0 #1677ff;
+}
+
+.react-form-builder-form .rfb-validation-cover--preview.rfb-validation-cover-start {
+  border-top-color: #1677ff;
+}
+
+.react-form-builder-form .rfb-validation-cover--preview.rfb-validation-cover-start::before {
+  background: #1677ff;
+}
+
+.react-form-builder-form .rfb-validation-cover--preview.rfb-validation-cover-end {
+  border-bottom-color: #1677ff;
+}
+
+.react-form-builder-form .rfb-validation-cover--error {
+  background: rgba(255, 77, 79, 0.08);
+  box-shadow: inset 3px 0 0 #ff4d4f;
+}
+
+.react-form-builder-form .rfb-validation-cover--error.rfb-validation-cover-start {
+  border-top-color: #ff4d4f;
+}
+
+.react-form-builder-form .rfb-validation-cover--error.rfb-validation-cover-start::before {
+  background: #ff4d4f;
+}
+
+.react-form-builder-form .rfb-validation-cover--error.rfb-validation-cover-end {
+  border-bottom-color: #ff4d4f;
+}

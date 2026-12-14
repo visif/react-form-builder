@@ -85,11 +85,23 @@ const canonicalAnswer = (value: unknown): string => {
     if (record.isSigned === false) {
       return ''
     }
-    if (Array.isArray(record.fileList) && record.fileList.length === 0 && !record.filePath) {
-      return ''
+    // Upload widgets rewrite width, height, and blobUrl on open. Compare the
+    // stored file only, so a saved image does not look like a new edit.
+    if (typeof record.filePath === 'string' || 'filePath' in record) {
+      return typeof record.filePath === 'string' ? record.filePath.trim() : ''
     }
-    if (typeof record.filePath === 'string' && record.filePath.trim() === '' && record.isSigned !== true) {
-      return ''
+    if (Array.isArray(record.fileList)) {
+      if (record.fileList.length === 0) {
+        return ''
+      }
+      const names = record.fileList.map((file) => {
+        if (file && typeof file === 'object') {
+          const entry = file as Record<string, unknown>
+          return String(entry.fileName || entry.name || entry.originalName || '')
+        }
+        return String(file ?? '')
+      })
+      return JSON.stringify(names)
     }
     if ('value' in record && (record.value == null || record.value === '')) {
       return ''
@@ -102,6 +114,15 @@ const canonicalAnswer = (value: unknown): string => {
 const answerChanged = (current: unknown, original: unknown): boolean =>
   canonicalAnswer(current) !== canonicalAnswer(original)
 
+export type ValidationCoverage = {
+  items: CollectedFormItem[]
+  /**
+   * Section element ids whose fields are checked.
+   * An empty string means fields that sit before the first Section.
+   */
+  sectionIds: string[]
+}
+
 /**
  * Grouped workflow steps lock earlier Sections as read-only. Required fields
  * there must not block the current assignee. Start at the last Section this
@@ -112,14 +133,14 @@ const answerChanged = (current: unknown, original: unknown): boolean =>
  * When the workflow Description matches no Section, filledSectionOnly keeps
  * required checks on the sections whose answers changed and skips the rest.
  */
-export const resolveActiveCollectedItems = (
+export const resolveValidationCoverage = (
   formItems: CollectedFormItem[],
   dataById: Map<string, FormElementData>,
   options?: FilledSectionOptions
-): CollectedFormItem[] => {
+): ValidationCoverage => {
   const sectionItems = formItems.filter((item) => item.element === 'Section')
   if (sectionItems.length === 0) {
-    return formItems
+    return { items: formItems, sectionIds: [] }
   }
 
   const firstItem = formItems[0]
@@ -148,12 +169,14 @@ export const resolveActiveCollectedItems = (
     return isFilledSectionInput(item)
   }
 
+  const orderedKeys = ['']
+  sectionItems.forEach((item) => {
+    orderedKeys.push(item.id || '')
+  })
+
   if (options?.filledSectionOnly) {
-    const orderedKeys = ['']
-    sectionItems.forEach((item) => {
-      orderedKeys.push(item.id || '')
-    })
     const active: CollectedFormItem[] = []
+    const sectionIds: string[] = []
     orderedKeys.forEach((key) => {
       const items = Array.isArray(sectionGroup[key]) ? sectionGroup[key] : []
       const userFilled = items.some((item) => {
@@ -172,28 +195,45 @@ export const resolveActiveCollectedItems = (
         return canonicalAnswer(item.value) !== ''
       })
       if (userFilled) {
+        sectionIds.push(key)
         active.push(...items)
       }
     })
-    return active
+    return { items: active, sectionIds }
   }
 
   const reverseKeys = sectionItems.map((item) => item.id).reverse()
   for (const key of reverseKeys) {
-    const items = Array.isArray(sectionGroup[key || '']) ? sectionGroup[key || ''] : []
+    const sectionId = key || ''
+    const items = Array.isArray(sectionGroup[sectionId]) ? sectionGroup[sectionId] : []
     if (items.some(isEditableFilled)) {
-      return items
+      return { items, sectionIds: [sectionId] }
     }
   }
 
-  return formItems.filter((item) => {
+  const editableItems = formItems.filter((item) => {
     if (item.element === 'Section') {
       return false
     }
     const data = item.id != null ? dataById.get(String(item.id)) : undefined
     return !isReadOnlyDataItem(data)
   })
+  const sectionIds = orderedKeys.filter((key) => {
+    const items = Array.isArray(sectionGroup[key]) ? sectionGroup[key] : []
+    return items.some((item) => {
+      const data = item.id != null ? dataById.get(String(item.id)) : undefined
+      return !isReadOnlyDataItem(data) && data?.required === true
+    })
+  })
+  return { items: editableItems, sectionIds }
 }
+
+export const resolveActiveCollectedItems = (
+  formItems: CollectedFormItem[],
+  dataById: Map<string, FormElementData>,
+  options?: FilledSectionOptions
+): CollectedFormItem[] =>
+  resolveValidationCoverage(formItems, dataById, options).items
 
 const normalizeCorrectableValue = (item: FormElementData, value: FormFieldValue): string => {
   if (item.element === 'Rating') {
@@ -315,13 +355,13 @@ export const useFormValidation = (
         .filter((item) => item?.id != null && item.id !== '')
         .map((item) => [String(item.id), item])
     )
-    const activeItems = resolveActiveCollectedItems(formItems, dataById, {
+    const coverage = resolveValidationCoverage(formItems, dataById, {
       filledSectionOnly: Boolean(props.validateFilledSectionOnly),
       originalValues: convertAnswerData(props.answer_data),
     })
 
     if (formItems.some((item) => item.element === 'Section')) {
-      const itemIds = new Set(activeItems.map((item) => item.id).filter(Boolean))
+      const itemIds = new Set(coverage.items.map((item) => item.id).filter(Boolean))
       data_items = props.data.filter((item) => itemIds.has(item.id))
     }
 
@@ -335,7 +375,10 @@ export const useFormValidation = (
       }
     })
 
-    return errors
+    return {
+      errors,
+      sectionIds: coverage.sectionIds,
+    }
   }, [props, collectFormItems, isInvalid, isIncorrect])
 
   return {
