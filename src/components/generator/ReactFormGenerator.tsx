@@ -440,10 +440,21 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
     [flushSignature2Draft, formContext, rememberEditedValue]
   )
 
-  const { validateForm } = useFormValidation(props, collectFormItems)
+  const { validateForm, getPreviewSectionIds } = useFormValidation(props, collectFormItems)
+  // The collection callback closes over freshly normalized props on every
+  // render. Refresh it without treating a new callback as a form edit.
+  const previewRef = useRef(getPreviewSectionIds)
+  useEffect(() => {
+    previewRef.current = getPreviewSectionIds
+  }, [getPreviewSectionIds])
+
   const validationCoverKey = Array.isArray(props.data)
-    ? props.data.map((item) => `${item?.id ?? ''}:${item?.readOnly ? 1 : 0}`).join('|')
+    ? props.data
+        .map((item) => `${item?.parentId ?? ''}:${item?.required ? 1 : 0}:${item?.readOnly ? 1 : 0}`)
+        .join('|')
     : ''
+  const targetIdsKey = props.activeSectionIds?.join('\u0000')
+  const targetFieldsKey = props.activeSectionFieldNames?.join('\u0000')
   const [validationCover, setValidationCover] = useState<{
     sectionIds: string[]
     tone: ValidationCoverTone
@@ -452,36 +463,30 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
   useFormulaVariables(props, setAnswerData)
 
   useEffect(() => {
-    if (props.skip_validations) {
+    if (props.skip_validations || props.read_only || !dataFieldKey) {
       setValidationCover(null)
       return
     }
-    if (!Array.isArray(props.data) || props.data.length === 0) {
-      return
-    }
-    const { sectionIds } = validateForm()
+    const sectionIds = previewRef.current()
     setValidationCover((current) => {
-      const tone: ValidationCoverTone =
-        current?.tone === 'error' && formContext.validationErrors.length > 0
-          ? 'error'
-          : 'preview'
-      const sameIds =
-        current != null &&
-        current.tone === tone &&
-        current.sectionIds.join('\u0000') === sectionIds.join('\u0000')
-      if (sameIds) {
+      if (
+        current?.sectionIds.length === sectionIds.length &&
+        sectionIds.every((id, index) => current.sectionIds[index] === id)
+      ) {
         return current
       }
-      return { sectionIds, tone }
+      return { sectionIds, tone: current?.tone ?? 'preview' }
     })
   }, [
     answerSyncKey,
     dataFieldKey,
     validationCoverKey,
+    targetIdsKey,
+    targetFieldsKey,
     props.skip_validations,
+    props.read_only,
     props.validateFilledSectionOnly,
-    validateForm,
-    formContext.validationErrors,
+    formContext.values,
   ])
 
   // Re-apply after every commit. Field widgets reset className when they render,

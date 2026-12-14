@@ -104,17 +104,16 @@ export const highlightValidationCover = (
   const scroll = options?.scroll !== false
   clearValidationCover(form)
 
-  const hasSections = Boolean(form.querySelector('.rfb-section-item'))
-  const groups =
-    sectionIds.length === 0
-      ? hasSections
-        ? []
-        : [Array.from(form.querySelectorAll(':scope > .rfb-item'))]
-      : sectionIds.map((sectionId) =>
-          sectionId
-            ? nodesForSection(form, sectionId)
-            : nodesBeforeFirstSection(form)
-        )
+  // [] means nothing to outline. The empty id explicitly selects fields
+  // before the first section, including a form with no sections at all.
+  const groups = sectionIds.map((sectionId) => {
+    if (sectionId) {
+      return nodesForSection(form, sectionId)
+    }
+    return form.querySelector('.rfb-section-item')
+      ? nodesBeforeFirstSection(form)
+      : Array.from(form.querySelectorAll(':scope > .rfb-item'))
+  })
 
   groups.forEach((nodes) => markCover(nodes, tone))
 

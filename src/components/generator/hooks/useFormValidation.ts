@@ -3,7 +3,7 @@
  *
  * Validates form fields using FormContext as the single source of truth.
  */
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { useFormContext } from '../../../contexts/FormContext'
 import type { FormElementData, FormFieldValue, FormValues, ReactFormGeneratorProps } from '../../../types/form'
@@ -128,6 +128,8 @@ export type ValidationCoverage = {
    * An empty string means fields that sit before the first Section.
    */
   sectionIds: string[]
+  /** Matched a workflow target rather than inferring a block from answers. */
+  assigned?: boolean
 }
 
 /**
@@ -191,7 +193,7 @@ export const resolveValidationCoverage = (
       const active = sectionIds.flatMap((id) =>
         Array.isArray(sectionGroup[id]) ? sectionGroup[id] : []
       )
-      return { items: active, sectionIds }
+      return { items: active, sectionIds, assigned: true }
     }
   }
 
@@ -213,7 +215,7 @@ export const resolveValidationCoverage = (
       }
     })
     if (sectionIds.length > 0) {
-      return { items: active, sectionIds }
+      return { items: active, sectionIds, assigned: true }
     }
   }
 
@@ -378,39 +380,82 @@ export const useFormValidation = (
     [formContext]
   )
 
-  const validateForm = useCallback(() => {
-    const errors = []
-    let data_items = props.data
-
-    let orderedItems = []
-    props.data.forEach((item) => {
-      const childItems = props.data.filter((child) => child.parentId === item.id)
-      if (childItems?.length > 0) {
-        orderedItems = orderedItems.concat(childItems)
+  // Only sectioned forms need live answer collection. Index column children
+  // once per schema instead of scanning the full form for every field on edit.
+  const layout = useMemo(() => {
+    const data = Array.isArray(props.data) ? props.data : []
+    const requiredSections = new Set<string>()
+    if (!data.some((item) => item.element === 'Section')) {
+      if (data.some((item) => item.required === true && !isReadOnlyDataItem(item))) {
+        requiredSections.add('')
+      }
+      return { orderedItems: null, requiredSections }
+    }
+    const children = new Map<unknown, FormElementData[]>()
+    const dataById = new Map<string, FormElementData>()
+    data.forEach((item) => {
+      if (item.id != null && item.id !== '') {
+        dataById.set(String(item.id), item)
+      }
+      if (item.parentId) {
+        const group = children.get(item.parentId) ?? []
+        group.push(item)
+        children.set(item.parentId, group)
+      }
+    })
+    const orderedItems: FormElementData[] = []
+    data.forEach((item) => {
+      const childItems = children.get(item.id)
+      if (childItems) {
+        childItems.forEach((child) => orderedItems.push(child))
       } else if (!item.parentId) {
         orderedItems.push(item)
       }
     })
+    let sectionId = ''
+    orderedItems.forEach((item) => {
+      if (item.element === 'Section') {
+        sectionId = item.id || ''
+      } else if (item.required === true && !isReadOnlyDataItem(item)) {
+        requiredSections.add(sectionId)
+      }
+    })
+    return { orderedItems, dataById, requiredSections }
+  }, [props.data])
 
-    const formItems = collectFormItems(orderedItems)
-    const dataById = new Map(
-      (props.data || [])
-        .filter((item) => item?.id != null && item.id !== '')
-        .map((item) => [String(item.id), item])
-    )
-    const coverage = resolveValidationCoverage(formItems, dataById, {
-      filledSectionOnly: Boolean(props.validateFilledSectionOnly),
-      originalValues: convertAnswerData(props.answer_data),
+  const getValidationScope = () => {
+    const { orderedItems, dataById, requiredSections } = layout
+    if (!orderedItems) {
+      return { items: null, sectionIds: props.read_only ? [] : [...requiredSections] }
+    }
+    const filledSectionOnly = Boolean(props.validateFilledSectionOnly)
+    const coverage = resolveValidationCoverage(collectFormItems(orderedItems), dataById, {
+      filledSectionOnly,
+      originalValues: filledSectionOnly ? convertAnswerData(props.answer_data) : undefined,
       activeSectionFieldNames: props.activeSectionFieldNames,
       activeSectionIds: props.activeSectionIds,
     })
+    // Only inferred outlines need a required field. Explicit workflow targets
+    // still guide navigation, and optional answers still get correctness checks.
+    const outlineIds = coverage.assigned
+      ? coverage.sectionIds
+      : coverage.sectionIds.filter((id) => requiredSections.has(id))
+    return {
+      items: coverage.items,
+      sectionIds: props.read_only ? [] : outlineIds,
+    }
+  }
 
-    if (formItems.some((item) => item.element === 'Section')) {
+  const validateForm = () => {
+    const errors: string[] = []
+    let dataItems = props.data
+    const coverage = getValidationScope()
+    if (coverage.items) {
       const itemIds = new Set(coverage.items.map((item) => item.id).filter(Boolean))
-      data_items = props.data.filter((item) => itemIds.has(item.id))
+      dataItems = props.data.filter((item) => itemIds.has(item.id))
     }
 
-    data_items.forEach((item) => {
+    dataItems.forEach((item) => {
       if (isInvalid(item)) {
         errors.push(`${item.label || item.position} is required!`)
       }
@@ -424,11 +469,12 @@ export const useFormValidation = (
       errors,
       sectionIds: coverage.sectionIds,
     }
-  }, [props, collectFormItems, isInvalid, isIncorrect])
+  }
 
   return {
     isInvalid,
     isIncorrect,
+    getPreviewSectionIds: () => getValidationScope().sectionIds,
     validateForm,
   }
 }
