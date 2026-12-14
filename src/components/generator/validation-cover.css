@@ -8,7 +8,7 @@
 }
 
 .react-form-builder-form .rfb-validation-cover-start::before {
-  content: "Complete the required fields in this area";
+  content: var(--rfb-validation-cover-label, "Complete the required fields in this area");
   display: block;
   width: fit-content;
   margin: 0 0 8px 8px;

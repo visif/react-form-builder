@@ -140,6 +140,8 @@ export type ReactFormGeneratorProps = {
   getFormInfo?: (...args: unknown[]) => unknown
   /** Optional id generator for Section / Header anchors in the rendered form */
   generateSectionID?: (label: string) => string
+  /** Optional translator, matching i18next `t(key, defaultValue)`. */
+  t?: (key: string, ...args: any[]) => any
   form_rev_id?: string | number
   draftStorageKey?: string
   draftStorageUserId?: string | number

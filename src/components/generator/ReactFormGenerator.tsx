@@ -643,6 +643,16 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
         className="react-form-builder-form"
         data-rfb-version={FORM_BUILDER_VERSION}
         data-rfb-component="generator"
+        style={{
+          ['--rfb-validation-cover-label' as string]: JSON.stringify(
+            String(
+              props.t?.(
+                'completeRequiredFieldsInThisArea',
+                'Complete the required fields in this area'
+              ) || 'Complete the required fields in this area'
+            )
+          ),
+        }}
       >
         {draftRestored && !props.read_only && (
           <div className="alert alert-info" style={{ marginBottom: '10px' }}>
