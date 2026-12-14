@@ -127,6 +127,10 @@ export type ReactFormGeneratorProps = {
   validateForCorrectness?: boolean
   /** When a workflow Description matches no Section, require fields only in sections the user fills. */
   validateFilledSectionOnly?: boolean
+  /** Field names in the section assigned to the open workflow step. */
+  activeSectionFieldNames?: string[]
+  /** Section item ids to outline. Used for the section the form scrolls to. */
+  activeSectionIds?: string[]
   getDataSource?: (...args: unknown[]) => unknown
   getActiveUserProperties?: (...args: unknown[]) => unknown
   onUploadFile?: (...args: unknown[]) => unknown

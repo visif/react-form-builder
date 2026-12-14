@@ -64,6 +64,7 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -483,7 +484,9 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
     formContext.validationErrors,
   ])
 
-  useEffect(() => {
+  // Re-apply after every commit. Field widgets reset className when they render,
+  // which would drop the outline on a section that has no required fields.
+  useLayoutEffect(() => {
     const form = formRef.current
     if (!form) {
       return
@@ -494,7 +497,18 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
     }
     highlightValidationCover(form, validationCover.sectionIds, {
       tone: validationCover.tone,
-      scroll: validationCover.tone === 'error',
+      scroll: false,
+    })
+  })
+
+  useEffect(() => {
+    const form = formRef.current
+    if (!form || validationCover?.tone !== 'error') {
+      return
+    }
+    highlightValidationCover(form, validationCover.sectionIds, {
+      tone: 'error',
+      scroll: true,
     })
   }, [validationCover])
 

@@ -64,6 +64,13 @@ export type FilledSectionOptions = {
   /** Require fields only in sections whose values differ from the loaded answers. */
   filledSectionOnly?: boolean
   originalValues?: FormValues
+  /**
+   * Field names in the section this workflow step assigns.
+   * Saved answers in an earlier section must not replace that section.
+   */
+  activeSectionFieldNames?: string[]
+  /** Section item ids the form scrolled to. Outlined even with no required fields. */
+  activeSectionIds?: string[]
 }
 
 const canonicalAnswer = (value: unknown): string => {
@@ -173,6 +180,42 @@ export const resolveValidationCoverage = (
   sectionItems.forEach((item) => {
     orderedKeys.push(item.id || '')
   })
+
+  const requestedSectionIds = (options?.activeSectionIds || [])
+    .map((id) => String(id))
+    .filter(Boolean)
+  if (requestedSectionIds.length > 0) {
+    const known = new Set(sectionItems.map((item) => item.id || ''))
+    const sectionIds = requestedSectionIds.filter((id) => known.has(id))
+    if (sectionIds.length > 0) {
+      const active = sectionIds.flatMap((id) =>
+        Array.isArray(sectionGroup[id]) ? sectionGroup[id] : []
+      )
+      return { items: active, sectionIds }
+    }
+  }
+
+  const activeNames = new Set(
+    (options?.activeSectionFieldNames || []).map((name) => String(name)).filter(Boolean)
+  )
+  if (activeNames.size > 0) {
+    const active: CollectedFormItem[] = []
+    const sectionIds: string[] = []
+    orderedKeys.forEach((key) => {
+      const items = Array.isArray(sectionGroup[key]) ? sectionGroup[key] : []
+      const assigned = items.some((item) => {
+        const data = item.id != null ? dataById.get(String(item.id)) : undefined
+        return Boolean(data?.field_name && activeNames.has(String(data.field_name)))
+      })
+      if (assigned) {
+        sectionIds.push(key)
+        active.push(...items)
+      }
+    })
+    if (sectionIds.length > 0) {
+      return { items: active, sectionIds }
+    }
+  }
 
   if (options?.filledSectionOnly) {
     const active: CollectedFormItem[] = []
@@ -358,6 +401,8 @@ export const useFormValidation = (
     const coverage = resolveValidationCoverage(formItems, dataById, {
       filledSectionOnly: Boolean(props.validateFilledSectionOnly),
       originalValues: convertAnswerData(props.answer_data),
+      activeSectionFieldNames: props.activeSectionFieldNames,
+      activeSectionIds: props.activeSectionIds,
     })
 
     if (formItems.some((item) => item.element === 'Section')) {

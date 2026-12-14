@@ -193,6 +193,40 @@ describe('resolveActiveCollectedItems', () => {
     expect(active).toEqual([])
   })
 
+  it('outlines the scrolled section even when it has no required fields', () => {
+    const sections = [
+      { id: 's11', element: 'Section' },
+      { id: 'manager_note', element: 'TextArea', value: 'already saved' },
+      { id: 's21', element: 'Section' },
+      { id: 'qc_action', element: 'TextArea', value: '' },
+    ]
+    const dataById = new Map([
+      ['manager_note', { id: 'manager_note', field_name: 'manager_note' }],
+      ['qc_action', { id: 'qc_action', field_name: 'qc_action' }],
+    ])
+    const coverage = resolveValidationCoverage(sections, dataById, {
+      activeSectionIds: ['s21'],
+    })
+    expect(coverage.sectionIds).toEqual(['s21'])
+  })
+
+  it('outlines the assigned section even when an earlier section still has this user\'s answers', () => {
+    const sections = [
+      { id: 's11', element: 'Section' },
+      { id: 'manager_note', element: 'TextArea', value: 'already saved' },
+      { id: 's2', element: 'Section' },
+      { id: 'qc_action', element: 'TextArea', value: '' },
+    ]
+    const dataById = new Map([
+      ['manager_note', { id: 'manager_note', field_name: 'manager_note' }],
+      ['qc_action', { id: 'qc_action', field_name: 'qc_action', required: true }],
+    ])
+    const coverage = resolveValidationCoverage(sections, dataById, {
+      activeSectionFieldNames: ['qc_action'],
+    })
+    expect(coverage.sectionIds).toEqual(['s2'])
+  })
+
   it('names the section that validation covers', () => {
     const coverage = resolveValidationCoverage(items, dataById)
     expect(coverage.sectionIds).toEqual(['s2'])
