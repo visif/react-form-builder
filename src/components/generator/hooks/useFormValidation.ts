@@ -341,7 +341,13 @@ const normalizeCorrectableValue = (item: FormElementData, value: FormFieldValue)
   if (typeof value === 'string') {
     return value
   }
-  if (value != null && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'value')) {
+  // Arrays are objects too, and they have no `value` field. Only plain records do.
+  if (
+    value != null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.prototype.hasOwnProperty.call(value, 'value')
+  ) {
     return String(value.value ?? '')
   }
   if (value == null) {
@@ -404,11 +410,15 @@ export const useFormValidation = (
             invalid = true
           }
         } else if (item.element === 'FileUpload') {
-          if (!value || !value.fileList || value.fileList.length <= 0) {
+          const fileList =
+            value && typeof value === 'object' && !Array.isArray(value) ? value.fileList : undefined
+          if (!Array.isArray(fileList) || fileList.length <= 0) {
             invalid = true
           }
         } else if (item.element === 'ImageUpload') {
-          if (!value || !value.filePath) {
+          const filePath =
+            value && typeof value === 'object' && !Array.isArray(value) ? value.filePath : undefined
+          if (!filePath) {
             invalid = true
           }
         } else if (item.element === 'Tags') {
@@ -419,10 +429,10 @@ export const useFormValidation = (
           if (typeof value === 'string') {
             invalid = value.trim().length < 1
           } else {
-            invalid = !value || !value.isSigned
+            invalid = !isSignedSignatureValue(value)
           }
         } else if (item.element === 'Signature2') {
-          invalid = !value || !value.isSigned
+          invalid = !isSignedSignatureValue(value)
         } else if (value === undefined || value === null || value === '') {
           invalid = true
         } else if (typeof value === 'string' && value.trim().length < 1) {
