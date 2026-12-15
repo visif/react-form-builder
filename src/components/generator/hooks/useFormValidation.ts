@@ -60,6 +60,60 @@ const isFilledSectionInput = (item: CollectedFormItem): boolean => {
 const isReadOnlyDataItem = (item: FormElementData | undefined): boolean =>
   Boolean(item?.readOnly)
 
+const cellRefId = (cell: unknown): string => {
+  if (cell == null || cell === '') {
+    return ''
+  }
+  if (typeof cell === 'object') {
+    const id = (cell as { id?: unknown }).id
+    return id == null || id === '' ? '' : String(id)
+  }
+  return String(cell)
+}
+
+/** Ids actually drawn in a column row. A removed row can leave the cell in the flat list. */
+export const collectPlacedChildIds = (data: FormElementData[]): Set<string> => {
+  const placed = new Set<string>()
+  data.forEach((item) => {
+    const grid = item.childItems
+    if (!Array.isArray(grid)) {
+      return
+    }
+    const rows = Array.isArray(grid[0]) ? (grid as unknown[][]) : [grid as unknown[]]
+    rows.forEach((row) => {
+      if (!Array.isArray(row)) {
+        return
+      }
+      row.forEach((cell) => {
+        const id = cellRefId(cell)
+        if (id) {
+          placed.add(id)
+        }
+      })
+    })
+  })
+  return placed
+}
+
+/**
+ * Column cells render from the parent grid. A cell that still has parentId
+ * after its row was deleted is not on the form, so it cannot be required.
+ */
+export const isRenderedFormItem = (
+  item: FormElementData | undefined,
+  dataById: Map<string, FormElementData>,
+  placedChildIds: Set<string>
+): boolean => {
+  if (!item?.parentId) {
+    return true
+  }
+  const parent = dataById.get(String(item.parentId))
+  if (!parent || !Array.isArray(parent.childItems)) {
+    return true
+  }
+  return item.id != null && item.id !== '' && placedChildIds.has(String(item.id))
+}
+
 export type FilledSectionOptions = {
   /** Require fields only in sections whose values differ from the loaded answers. */
   filledSectionOnly?: boolean
@@ -384,20 +438,28 @@ export const useFormValidation = (
   // once per schema instead of scanning the full form for every field on edit.
   const layout = useMemo(() => {
     const data = Array.isArray(props.data) ? props.data : []
-    const requiredSections = new Set<string>()
-    if (!data.some((item) => item.element === 'Section')) {
-      if (data.some((item) => item.required === true && !isReadOnlyDataItem(item))) {
-        requiredSections.add('')
-      }
-      return { orderedItems: null, requiredSections }
-    }
-    const children = new Map<unknown, FormElementData[]>()
+    const placedChildIds = collectPlacedChildIds(data)
     const dataById = new Map<string, FormElementData>()
     data.forEach((item) => {
       if (item.id != null && item.id !== '') {
         dataById.set(String(item.id), item)
       }
-      if (item.parentId) {
+    })
+    const onForm = (item: FormElementData) => isRenderedFormItem(item, dataById, placedChildIds)
+    const requiredSections = new Set<string>()
+    if (!data.some((item) => item.element === 'Section')) {
+      if (
+        data.some(
+          (item) => onForm(item) && item.required === true && !isReadOnlyDataItem(item)
+        )
+      ) {
+        requiredSections.add('')
+      }
+      return { orderedItems: null, dataById, placedChildIds, requiredSections }
+    }
+    const children = new Map<unknown, FormElementData[]>()
+    data.forEach((item) => {
+      if (item.parentId && onForm(item)) {
         const group = children.get(item.parentId) ?? []
         group.push(item)
         children.set(item.parentId, group)
@@ -420,7 +482,7 @@ export const useFormValidation = (
         requiredSections.add(sectionId)
       }
     })
-    return { orderedItems, dataById, requiredSections }
+    return { orderedItems, dataById, placedChildIds, requiredSections }
   }, [props.data])
 
   const getValidationScope = () => {
@@ -448,11 +510,13 @@ export const useFormValidation = (
 
   const validateForm = () => {
     const errors: string[] = []
-    let dataItems = props.data
+    let dataItems = props.data.filter((item) =>
+      isRenderedFormItem(item, layout.dataById, layout.placedChildIds)
+    )
     const coverage = getValidationScope()
     if (coverage.items) {
       const itemIds = new Set(coverage.items.map((item) => item.id).filter(Boolean))
-      dataItems = props.data.filter((item) => itemIds.has(item.id))
+      dataItems = dataItems.filter((item) => itemIds.has(item.id))
     }
 
     dataItems.forEach((item) => {

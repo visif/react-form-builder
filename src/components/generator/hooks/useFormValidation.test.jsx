@@ -90,6 +90,95 @@ describe('useFormValidation', () => {
     ).toBe(false)
   })
 
+  it('does not require a column cell that was removed from the grid', () => {
+    const data = [
+      { id: 'qa', element: 'Section', field_name: 'qa' },
+      {
+        id: 'table',
+        element: 'DynamicColumnRow',
+        field_name: 'table',
+        childItems: [['detail', 'radio_visible', 'note']],
+      },
+      {
+        id: 'detail',
+        element: 'Label',
+        parentId: 'table',
+        field_name: 'detail',
+        row: 0,
+        col: 0,
+      },
+      {
+        id: 'radio_visible',
+        element: 'RadioButtons',
+        parentId: 'table',
+        field_name: 'radio_visible',
+        label: 'ผลตรวจ รายละเอียด รูปแบบ ข้อความ',
+        required: true,
+        row: 0,
+        col: 1,
+      },
+      {
+        id: 'note',
+        element: 'TextArea',
+        parentId: 'table',
+        field_name: 'note',
+        row: 0,
+        col: 2,
+      },
+      {
+        id: 'radio_removed',
+        element: 'RadioButtons',
+        parentId: 'table',
+        field_name: 'radio_removed',
+        label: 'ผลตรวจ',
+        required: true,
+        row: 4,
+        col: 1,
+      },
+    ]
+    const answers = { radio_visible: [{ key: 'approve', value: '1' }] }
+    const collect = (items) =>
+      items.map((item) => ({
+        id: item.id,
+        element: item.element,
+        value: answers[item.field_name],
+      }))
+    const { result } = renderHook(() => useFormValidation({ data }, collect), {
+      wrapper: createWrapper(answers),
+    })
+
+    expect(result.current.validateForm().errors).toEqual([])
+  })
+
+  it('still requires a column cell that is on the grid', () => {
+    const data = [
+      { id: 'qa', element: 'Section', field_name: 'qa' },
+      {
+        id: 'table',
+        element: 'DynamicColumnRow',
+        field_name: 'table',
+        childItems: [['radio_visible']],
+      },
+      {
+        id: 'radio_visible',
+        element: 'RadioButtons',
+        parentId: 'table',
+        field_name: 'radio_visible',
+        label: 'ผลตรวจ รายละเอียด',
+        required: true,
+        row: 0,
+        col: 0,
+      },
+    ]
+    const collect = (items) =>
+      items.map((item) => ({ id: item.id, element: item.element, value: [] }))
+    const { result } = renderHook(() => useFormValidation({ data }, collect), {
+      wrapper: createWrapper({ radio_visible: [] }),
+    })
+
+    expect(result.current.validateForm().errors).toEqual(['ผลตรวจ รายละเอียด is required!'])
+  })
+
   it('checks correctness from FormContext values', () => {
     const { result } = renderHook(() => useFormValidation(...baseHookArgs), {
       wrapper: createWrapper({ answer_field: 'wrong' }),
