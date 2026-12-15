@@ -675,7 +675,10 @@ const ReactForm = forwardRef((incomingProps: ReactFormGeneratorProps, ref) => {
       >
         {draftRestored && !props.read_only && (
           <div className="alert alert-info" style={{ marginBottom: '10px' }}>
-            Your previous draft has been restored.
+            {props.t?.(
+              'previousDraftRestored',
+              'Your previous draft has been restored.'
+            ) || 'Your previous draft has been restored.'}
           </div>
         )}
         <form
