@@ -83,6 +83,26 @@ describe('highlightValidationCover', () => {
     expect(form.querySelector('[data-section="ส่วนที่ 2 รายละเอียด"]').classList.contains('rfb-validation-cover')).toBe(false)
   })
 
+  it('keeps a subtitle inside the first section', () => {
+    document.body.innerHTML = `
+      <form class="react-form-builder-form">
+        <div class="rfb-item rfb-section-item" data-rfb-id="s1" data-section="หัวข้อการเปลี่ยนแปลง">หัวข้อ</div>
+        <div class="rfb-item">reason</div>
+        <div class="rfb-item" data-section="รายละเอียดการเปลี่ยนแปลงที่เกิดขึ้น">details heading</div>
+        <div class="rfb-item">products</div>
+        <div class="rfb-item rfb-section-item" data-rfb-id="s2" data-section="หัวหน้าส่วนงาน">next</div>
+      </form>
+    `
+    const form = document.querySelector('form')
+    highlightValidationCover(form, ['s1'], { tone: 'preview', scroll: false })
+
+    const covered = [...form.querySelectorAll('.rfb-validation-cover')].map(
+      (element) => element.textContent
+    )
+    expect(covered).toEqual(['หัวข้อ', 'reason', 'details heading', 'products'])
+    expect(form.querySelector('[data-rfb-id="s2"]').classList.contains('rfb-validation-cover')).toBe(false)
+  })
+
   it('keeps each later section as its own outline', () => {
     const form = mountForm()
     highlightValidationCover(form, ['s1', 's2'], { scroll: false })

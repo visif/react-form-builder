@@ -396,6 +396,27 @@ describe('resolveActiveCollectedItems', () => {
     expect(startedCoverage.previewSectionIds).toEqual(['s1'])
   })
 
+  it('outlines the section when its data source has a selected value', () => {
+    const started = [
+      { id: 'date', element: 'DatePicker', value: '17/12/2569' },
+      { id: 's1', element: 'Section' },
+      {
+        id: 'name',
+        element: 'DataSource',
+        value: { type: 'user', value: 'Chuenkamon Ruangjarasrote', selectedItem: { name: 'Chuenkamon' } },
+      },
+      { id: 's2', element: 'Section' },
+      { id: 'later', element: 'TextInput', value: '' },
+    ]
+    const dataById = new Map([
+      ['date', { id: 'date', field_name: 'request_date', required: true }],
+      ['name', { id: 'name', field_name: 'requester_name', required: true }],
+      ['later', { id: 'later', field_name: 'later_note', required: true }],
+    ])
+    const coverage = resolveValidationCoverage(started, dataById)
+    expect(coverage.previewSectionIds).toEqual(['s1'])
+  })
+
   it('outlines a filled section that has no required fields', () => {
     const started = [
       { id: 's1', element: 'Section' },

@@ -17,9 +17,23 @@ const isSectionNode = (element: Element): boolean =>
 const isToolbar = (element: Element): boolean =>
   element.classList.contains('btn-toolbar')
 
-/** A Header widget used as the next part title. Section widgets are separate. */
-const isHeaderNode = (element: Element): boolean =>
-  element.hasAttribute('data-section') && !isSectionNode(element)
+const headingText = (element: Element): string =>
+  (element.getAttribute('data-section') || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/**
+ * A Header that starts the next numbered part, such as "ส่วนที่ 2".
+ * A subtitle inside the current Section, such as "รายละเอียดการเปลี่ยนแปลง", does not.
+ */
+const isNextPartHeader = (element: Element): boolean => {
+  if (!element.hasAttribute('data-section') || isSectionNode(element)) {
+    return false
+  }
+  return /^(ส่วนที่|section|part)(\s|\d|$)/i.test(headingText(element))
+}
 
 export const clearValidationCover = (root: ParentNode): void => {
   root.querySelectorAll(`.${COVER_CLASS}`).forEach((element) => {
@@ -60,13 +74,17 @@ const nodesForSection = (form: HTMLFormElement, sectionId: string): Element[] =>
   if (!sectionEl) {
     return []
   }
-  // The first Section often runs until the next Section widget. A Header used
-  // as the next part title, such as "ส่วนที่ 2", sits in between and must end it.
-  const stopAtHeader = sectionEl === form.querySelector('.rfb-section-item')
+  // The first Section runs until the next Section widget. A numbered part
+  // heading such as "ส่วนที่ 2" ends it early. A subtitle stays inside.
+  const stopAtNextPart = sectionEl === form.querySelector('.rfb-section-item')
   const nodes = [sectionEl]
   let sibling = sectionEl.nextElementSibling
   while (sibling) {
-    if (isSectionNode(sibling) || isToolbar(sibling) || (stopAtHeader && isHeaderNode(sibling))) {
+    if (
+      isSectionNode(sibling) ||
+      isToolbar(sibling) ||
+      (stopAtNextPart && isNextPartHeader(sibling))
+    ) {
       break
     }
     nodes.push(sibling)

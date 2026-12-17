@@ -54,6 +54,14 @@ const isFilledSectionInput = (item: CollectedFormItem): boolean => {
   if (item.element === 'Signature' || item.element === 'Signature2') {
     return isSignedSignatureValue(value)
   }
+  // DataSource and Dataset store the chosen text on `value`, not as a string.
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const selected = (value as { value?: unknown }).value
+    if (Array.isArray(selected)) {
+      return selected.length > 0
+    }
+    return selected != null && String(selected).trim() !== ''
+  }
   return false
 }
 
