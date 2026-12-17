@@ -182,6 +182,12 @@ export type ValidationCoverage = {
    * An empty string means fields that sit before the first Section.
    */
   sectionIds: string[]
+  /**
+   * Outline shown before any section has been filled.
+   * Empty until the user enters a value. Absent when a workflow target or a
+   * filled section already chose the outline.
+   */
+  previewSectionIds?: string[]
   /** Matched a workflow target rather than inferring a block from answers. */
   assigned?: boolean
 }
@@ -190,8 +196,10 @@ export type ValidationCoverage = {
  * Grouped workflow steps lock earlier Sections as read-only. Required fields
  * there must not block the current assignee. Start at the last Section this
  * user actually filled (an editable input) and do not walk back into previous
- * Sections. If nothing editable is filled yet, only editable fields are
- * checked.
+ * Sections. If nothing editable is filled yet, every editable field is still
+ * checked, but nothing is outlined. A section is outlined only after this
+ * user enters a value in it. Fields before the first Section are their own
+ * block and are outlined only after one of those fields is filled.
  *
  * When the workflow Description matches no Section, filledSectionOnly keeps
  * required checks on the sections whose answers changed and skips the rest.
@@ -298,7 +306,7 @@ export const resolveValidationCoverage = (
         active.push(...items)
       }
     })
-    return { items: active, sectionIds }
+    return { items: active, sectionIds, previewSectionIds: sectionIds }
   }
 
   const reverseKeys = sectionItems.map((item) => item.id).reverse()
@@ -306,8 +314,13 @@ export const resolveValidationCoverage = (
     const sectionId = key || ''
     const items = Array.isArray(sectionGroup[sectionId]) ? sectionGroup[sectionId] : []
     if (items.some(isEditableFilled)) {
-      return { items, sectionIds: [sectionId] }
+      return { items, sectionIds: [sectionId], previewSectionIds: [sectionId] }
     }
+  }
+
+  const leadingItems = Array.isArray(sectionGroup['']) ? sectionGroup[''] : []
+  if (leadingItems.some(isEditableFilled)) {
+    return { items: leadingItems, sectionIds: [''], previewSectionIds: [''] }
   }
 
   const editableItems = formItems.filter((item) => {
@@ -324,7 +337,7 @@ export const resolveValidationCoverage = (
       return !isReadOnlyDataItem(data) && data?.required === true
     })
   })
-  return { items: editableItems, sectionIds }
+  return { items: editableItems, sectionIds, previewSectionIds: [] }
 }
 
 export const resolveActiveCollectedItems = (
@@ -498,7 +511,8 @@ export const useFormValidation = (
   const getValidationScope = () => {
     const { orderedItems, dataById, requiredSections } = layout
     if (!orderedItems) {
-      return { items: null, sectionIds: props.read_only ? [] : [...requiredSections] }
+      const sectionIds = props.read_only ? [] : [...requiredSections]
+      return { items: null, sectionIds, previewSectionIds: sectionIds }
     }
     const filledSectionOnly = Boolean(props.validateFilledSectionOnly)
     const coverage = resolveValidationCoverage(collectFormItems(orderedItems), dataById, {
@@ -507,14 +521,18 @@ export const useFormValidation = (
       activeSectionFieldNames: props.activeSectionFieldNames,
       activeSectionIds: props.activeSectionIds,
     })
-    // Only inferred outlines need a required field. Explicit workflow targets
-    // still guide navigation, and optional answers still get correctness checks.
+    // An empty form stays unmarked. A section the user has started is outlined
+    // even when it has no required field. Workflow targets are outlined too.
     const outlineIds = coverage.assigned
       ? coverage.sectionIds
       : coverage.sectionIds.filter((id) => requiredSections.has(id))
+    const previewSectionIds = props.read_only
+      ? []
+      : (coverage.previewSectionIds ?? outlineIds)
     return {
       items: coverage.items,
       sectionIds: props.read_only ? [] : outlineIds,
+      previewSectionIds,
     }
   }
 
@@ -548,7 +566,7 @@ export const useFormValidation = (
   return {
     isInvalid,
     isIncorrect,
-    getPreviewSectionIds: () => getValidationScope().sectionIds,
+    getPreviewSectionIds: () => getValidationScope().previewSectionIds,
     validateForm,
   }
 }

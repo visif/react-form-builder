@@ -17,6 +17,10 @@ const isSectionNode = (element: Element): boolean =>
 const isToolbar = (element: Element): boolean =>
   element.classList.contains('btn-toolbar')
 
+/** A Header widget used as the next part title. Section widgets are separate. */
+const isHeaderNode = (element: Element): boolean =>
+  element.hasAttribute('data-section') && !isSectionNode(element)
+
 export const clearValidationCover = (root: ParentNode): void => {
   root.querySelectorAll(`.${COVER_CLASS}`).forEach((element) => {
     element.classList.remove(
@@ -56,10 +60,13 @@ const nodesForSection = (form: HTMLFormElement, sectionId: string): Element[] =>
   if (!sectionEl) {
     return []
   }
+  // The first Section often runs until the next Section widget. A Header used
+  // as the next part title, such as "ส่วนที่ 2", sits in between and must end it.
+  const stopAtHeader = sectionEl === form.querySelector('.rfb-section-item')
   const nodes = [sectionEl]
   let sibling = sectionEl.nextElementSibling
   while (sibling) {
-    if (isSectionNode(sibling) || isToolbar(sibling)) {
+    if (isSectionNode(sibling) || isToolbar(sibling) || (stopAtHeader && isHeaderNode(sibling))) {
       break
     }
     nodes.push(sibling)
@@ -106,13 +113,28 @@ export const highlightValidationCover = (
 
   // [] means nothing to outline. The empty id explicitly selects fields
   // before the first section, including a form with no sections at all.
-  const groups = sectionIds.map((sectionId) => {
-    if (sectionId) {
-      return nodesForSection(form, sectionId)
+  const firstSectionEl = form.querySelector('.rfb-section-item')
+  const groups: Element[][] = []
+  sectionIds.forEach((sectionId, index) => {
+    const nodes = sectionId
+      ? nodesForSection(form, sectionId)
+      : firstSectionEl
+        ? nodesBeforeFirstSection(form)
+        : Array.from(form.querySelectorAll(':scope > .rfb-item'))
+    if (nodes.length === 0) {
+      return
     }
-    return form.querySelector('.rfb-section-item')
-      ? nodesBeforeFirstSection(form)
-      : Array.from(form.querySelectorAll(':scope > .rfb-item'))
+    const previous = groups[groups.length - 1]
+    const continuesFirstSection =
+      sectionIds[index - 1] === '' &&
+      nodes[0] === firstSectionEl &&
+      previous != null &&
+      previous.length > 0
+    if (continuesFirstSection && previous) {
+      previous.push(...nodes)
+      return
+    }
+    groups.push(nodes)
   })
 
   groups.forEach((nodes) => markCover(nodes, tone))

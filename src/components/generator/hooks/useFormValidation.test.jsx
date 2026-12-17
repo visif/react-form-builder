@@ -369,6 +369,68 @@ describe('resolveActiveCollectedItems', () => {
     expect(coverage.sectionIds).toEqual(['s1'])
   })
 
+  it('does not outline a section until the user fills it in', () => {
+    const blank = [
+      { id: 's1', element: 'Section' },
+      { id: 'qa', element: 'TextInput', value: '' },
+      { id: 's2', element: 'Section' },
+      { id: 'md', element: 'TextInput', value: '' },
+    ]
+    const blankData = new Map([
+      ['qa', { id: 'qa', field_name: 'qa_note', required: true }],
+      ['md', { id: 'md', field_name: 'md_decision', required: true }],
+    ])
+    const coverage = resolveValidationCoverage(blank, blankData)
+    expect(coverage.previewSectionIds).toEqual([])
+    expect(coverage.sectionIds).toEqual(['s1', 's2'])
+    expect(coverage.items.map((item) => item.id)).toEqual(['qa', 'md'])
+
+    const started = [
+      { id: 's1', element: 'Section' },
+      { id: 'qa', element: 'TextInput', value: 'Ada' },
+      { id: 's2', element: 'Section' },
+      { id: 'md', element: 'TextInput', value: '' },
+    ]
+    const startedCoverage = resolveValidationCoverage(started, blankData)
+    expect(startedCoverage.sectionIds).toEqual(['s1'])
+    expect(startedCoverage.previewSectionIds).toEqual(['s1'])
+  })
+
+  it('outlines a filled section that has no required fields', () => {
+    const started = [
+      { id: 's1', element: 'Section' },
+      { id: 'subject', element: 'TextArea', value: 'xxx' },
+      { id: 's2', element: 'Section' },
+      { id: 'later', element: 'TextArea', value: '' },
+    ]
+    const dataById = new Map([
+      ['subject', { id: 'subject', field_name: 'change_subject' }],
+      ['later', { id: 'later', field_name: 'later_note' }],
+    ])
+    const coverage = resolveValidationCoverage(started, dataById)
+    expect(coverage.previewSectionIds).toEqual(['s1'])
+  })
+
+  it('outlines only the leading fields once those are filled', () => {
+    const blank = [
+      { id: 'intro', element: 'TextInput', value: '' },
+      { id: 's1', element: 'Section' },
+      { id: 'qa', element: 'TextInput', value: '' },
+    ]
+    const blankData = new Map([
+      ['intro', { id: 'intro', field_name: 'intro_note', required: true }],
+      ['qa', { id: 'qa', field_name: 'qa_note', required: true }],
+    ])
+    expect(resolveValidationCoverage(blank, blankData).previewSectionIds).toEqual([])
+
+    const started = [
+      { id: 'intro', element: 'TextInput', value: 'today' },
+      { id: 's1', element: 'Section' },
+      { id: 'qa', element: 'TextInput', value: '' },
+    ]
+    expect(resolveValidationCoverage(started, blankData).sectionIds).toEqual([''])
+  })
+
   it('ignores a filled previous section when those fields are read-only', () => {
     const onlyPreviousFilled = [
       { id: 's1', element: 'Section' },
