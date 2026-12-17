@@ -33,7 +33,6 @@
   background: rgba(22, 119, 255, 0.08);
   border-left: 2px solid #1677ff;
   border-right: 2px solid #1677ff;
-  box-shadow: inset 3px 0 0 #1677ff;
 }
 
 .react-form-builder-form .rfb-validation-cover--preview.rfb-validation-cover-start {
@@ -52,7 +51,6 @@
   background: rgba(255, 77, 79, 0.08);
   border-left: 2px solid #ff4d4f;
   border-right: 2px solid #ff4d4f;
-  box-shadow: inset 3px 0 0 #ff4d4f;
 }
 
 .react-form-builder-form .rfb-validation-cover--error.rfb-validation-cover-start {
